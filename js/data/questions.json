@@ -1201,9 +1201,9 @@
         "number": 134,
         "question": "Osoby posiadające pozwolenie na broń wydane w celach łowieckich lub sportowych mogą użyczać broń odpowiadającą celom łowieckim lub sportowym od osób posiadających pozwolenie wydane w celu: (art. 28 uobia)",
         "answers": [
-          { "label": "a", "text": "sportowym" , "is_correct": true },
+          { "label": "a", "text": "sportowym" , "is_correct": false },
           { "label": "b", "text": "kolekcjonerskim" , "is_correct": false },
-          { "label": "c", "text": "odpowiedzi a. i b. są prawidłowe" , "is_correct": false }
+          { "label": "c", "text": "odpowiedzi a. i b. są prawidłowe" , "is_correct": true }
         ]
       },
       {
