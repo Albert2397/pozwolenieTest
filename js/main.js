@@ -1,6 +1,6 @@
-import QuizManager from './modules/QuizManager.js';
-import UIManager from './modules/UIManager.js';
-import { QUESTION_CATEGORIES } from './config.js';
+import QuizManager from './modules/QuizManager.js?v=20260816-1';
+import UIManager from './modules/UIManager.js?v=20260816-1';
+import { QUESTION_CATEGORIES } from './config.js?v=20260816-1';
 
 const initApp = async () => {
     const quizManager = new QuizManager();

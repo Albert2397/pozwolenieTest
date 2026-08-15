@@ -1,4 +1,4 @@
-import { EXAM_CONFIG } from '../config.js';
+import { EXAM_CONFIG } from '../config.js?v=20260816-1';
 
 class UIManager {
     constructor() {

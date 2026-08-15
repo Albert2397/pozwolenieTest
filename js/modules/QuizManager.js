@@ -1,5 +1,5 @@
-import Question from './Question.js';
-import { EXAM_CONFIG } from '../config.js';
+import Question from './Question.js?v=20260816-1';
+import { EXAM_CONFIG } from '../config.js?v=20260816-1';
 
 class QuizManager {
     constructor({ fetchFn = globalThis.fetch, config = EXAM_CONFIG } = {}) {
