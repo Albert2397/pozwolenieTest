@@ -1,34 +1,55 @@
 import Question from './Question.js';
+import { EXAM_CONFIG } from '../config.js';
 
 class QuizManager {
-    constructor() {
+    constructor({ fetchFn = globalThis.fetch, config = EXAM_CONFIG } = {}) {
+        this.fetchFn = fetchFn;
+        this.lastLoadError = null;
         this.allQuestionsData = [];
         this.quizQuestions = [];
         this.currentQuestionIndex = 0;
         this.score = 0;
-        this.settings = {
-            limit: 20
-        };
+        this.mode = null;
+        this.settings = config;
         // Właściwości dla timera:
-        this.timerDuration = 30 * 60; // 30 minut w sekundach
+        this.timerDuration = config.durationSeconds;
         this.timeLeft = this.timerDuration;
         this.timerIntervalId = null;
         this.onTimerTick = () => {};     // Callback do aktualizacji UI
         this.onTimeExpired = () => {};   // Callback do zakończenia egzaminu
     }
 
-    async loadQuestions() {
+    async loadQuestions(dataFile = 'questions.json') {
         try {
-            const response = await fetch('./js/data/questions.json');
+            this.lastLoadError = null;
+            this.allQuestionsData = [];
+            if (typeof this.fetchFn !== 'function') {
+                throw new Error('Brak dostępnej funkcji fetch.');
+            }
+
+            const allowedDataFiles = new Set(['questions.json', 'questions_sport.json']);
+            if (!allowedDataFiles.has(dataFile)) {
+                throw new Error(`Nieobsługiwany zestaw pytań: ${dataFile}.`);
+            }
+
+            const questionsUrl = new URL(`../data/${dataFile}`, import.meta.url);
+            const response = await this.fetchFn.call(globalThis, questionsUrl);
+            if (!response.ok) {
+                throw new Error(`Serwer zwrócił HTTP ${response.status}.`);
+            }
             const rawData = await response.json();
-            
-            const questionsArray = rawData.questions || []; 
-            
+
+            if (!rawData || !Array.isArray(rawData.questions)) {
+                throw new TypeError('Plik pytań nie zawiera tablicy "questions".');
+            }
+
+            const questionsArray = rawData.questions;
             this.allQuestionsData = questionsArray.map(qData => new Question(qData));
             
             console.log("Załadowano pytań:", this.allQuestionsData.length);
             return true;
         } catch (error) {
+            this.lastLoadError = error instanceof Error ? error.message : String(error);
             console.error("Błąd ładowania lub parsowania pytań:", error);
             return false;
         }
@@ -41,6 +62,8 @@ class QuizManager {
         this.stopTimer();
         this.currentQuestionIndex = 0;
         this.score = 0;
+        this.quizQuestions = [];
+        this.mode = null;
         this.timeLeft = this.timerDuration; 
         this.onTimerTick(this.timeLeft); 
     }
@@ -49,8 +72,10 @@ class QuizManager {
      * Przygotowuje pulę pytań dla nowej sesji quizu.
      */
     startQuiz(mode = 'all', start = 1, end = Infinity) {
+        this.stopTimer();
         this.currentQuestionIndex = 0;
         this.score = 0;
+        this.mode = mode;
         
         let questionsToUse = [...this.allQuestionsData];
 
@@ -59,10 +84,10 @@ class QuizManager {
             this.quizQuestions = questionsToUse;
         } 
         
-        else if (mode === 'exam' && questionsToUse.length > this.settings.limit) {
-            this._shuffleArray(questionsToUse); 
-            this.quizQuestions = questionsToUse.slice(0, this.settings.limit);
-            this.startTimer(); // URUCHOMIENIE TIMERA TYLKO DLA EGZAMINU
+        else if (mode === 'exam') {
+            this._shuffleArray(questionsToUse);
+            this.quizQuestions = questionsToUse.slice(0, this.settings.questionLimit);
+            this.startTimer();
         }
         
         else {
@@ -118,6 +143,7 @@ class QuizManager {
 
             if (this.timeLeft <= 0) {
                 this.stopTimer();
+                this.currentQuestionIndex = this.quizQuestions.length;
                 this.onTimeExpired(); 
             }
         }, 1000);

@@ -1,10 +1,14 @@
 import QuizManager from './modules/QuizManager.js';
 import UIManager from './modules/UIManager.js';
+import { QUESTION_CATEGORIES } from './config.js';
 
 const quizManager = new QuizManager();
 const uiManager = new UIManager();
 
 const QUESTIONS_PER_RANGE = 10; // Ilość pytań w jednym zakresie
+const categoryKeyFromUrl = new URLSearchParams(window.location.search).get('category');
+const categoryKey = QUESTION_CATEGORIES[categoryKeyFromUrl] ? categoryKeyFromUrl : 'kolekcja';
+const selectedCategory = QUESTION_CATEGORIES[categoryKey];
 
 // Funkcja generująca przyciski zakresu w #range-buttons-container
 const generateRangeButtons = () => {
@@ -52,15 +56,21 @@ const handleRangeSelection = (event) => {
 
 const initTreningMode = async () => {
     // 1. Ładowanie danych
-    const success = await quizManager.loadQuestions();
+    const success = await quizManager.loadQuestions(selectedCategory.dataFile);
     
     if (!success || quizManager.getTotalQuestionCount() === 0) {
         console.error("Aplikacja nie może wystartować - błąd ładowania lub brak pytań.");
+        const details = quizManager.lastLoadError ? ` Szczegóły: ${quizManager.lastLoadError}` : '';
+        uiManager.showLoadError(`Nie udało się załadować pytań.${details}`);
         return; 
     }
 
     // 2. Ustawienie listenerów na przyciski quizu (odpowiedzi)
     uiManager.setupEventListeners(quizManager);
+
+    document.title = `Tryb Treningowy — ${selectedCategory.label}`;
+    const heading = document.getElementById('training-category-heading');
+    if (heading) heading.textContent = `Tryb Treningowy — ${selectedCategory.label}`;
     
     // 3. Generowanie i obsługa menu treningowego
     generateRangeButtons();

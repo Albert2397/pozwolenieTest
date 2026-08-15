@@ -13,12 +13,22 @@
     </header>
 
     <main>
-        <div id="menu" style="display: block;">
-            <h2>Wybierz Tryb</h2>
-            <button id="start-quiz-button">Egzamin Próbny (20 pytań)</button>
-            <a href="trening.html"><button>Tryb Treningowy (Wszystkie pytania)</button></a>
-            <a href="ustawa.html"><button>Przejdź do Ustawy</button></a>
+        <div id="category-selection" style="display: block;">
+            <h2>Wybierz rodzaj pytań</h2>
+            <button type="button" data-category="sport">Pytania sport</button>
+            <button type="button" data-category="kolekcja">Pytania kolekcja</button>
         </div>
+
+        <div id="menu" style="display: none;">
+            <h2>Wybierz Tryb</h2>
+            <p id="selected-category-label" class="selected-category"></p>
+            <button id="start-quiz-button">Egzamin Próbny (20 pytań)</button>
+            <a id="training-mode-link" href="trening.html?category=kolekcja" class="button-link">Tryb Treningowy (Wszystkie pytania)</a>
+            <a id="law-link" href="ustawa.html" class="button-link">Przejdź do Ustawy</a>
+            <button id="back-to-category-selection" type="button" class="secondary-button">Zmień rodzaj pytań</button>
+        </div>
+
+        <p id="error-message" class="error-message" role="alert" style="display: none;"></p>
 
         <div id="quiz-container" style="display: none;">
             <p id="score-display">Wynik: 0</p>

@@ -1,8 +1,11 @@
+import { EXAM_CONFIG } from '../config.js';
+
 class UIManager {
     constructor() {
         // Mapowanie kluczowych elementów DOM
         this.dom = {
             menu: document.getElementById('menu'),
+            categorySelection: document.getElementById('category-selection'),
             quizContainer: document.getElementById('quiz-container'),
             questionText: document.getElementById('question-text'),
             answersContainer: document.getElementById('answers-container'),
@@ -15,7 +18,10 @@ class UIManager {
             timerDisplay: document.getElementById('timer-display'), 
             // Elementy z trening.html (Trening)
             treningMenu: document.getElementById('trening-menu'),
+            errorMessage: document.getElementById('error-message'),
         };
+
+        this.pendingTransitionId = null;
         
         // Definicje klas CSS
         this.ANSWER_CLASSES = {
@@ -30,12 +36,14 @@ class UIManager {
 // ----------------------------------------------------------------------
 
     setupEventListeners(quizManager) {
-        this.dom.answersContainer.addEventListener('click', (event) => {
-            const button = event.target.closest(`.${this.ANSWER_CLASSES.BUTTON}`); 
-            if (!button || button.disabled) return;
+        if (this.dom.answersContainer) {
+            this.dom.answersContainer.addEventListener('click', (event) => {
+                const button = event.target.closest(`.${this.ANSWER_CLASSES.BUTTON}`);
+                if (!button || button.disabled) return;
 
-            this.handleAnswerClick(button.dataset.key, quizManager);
-        });
+                this.handleAnswerClick(button.dataset.key, quizManager);
+            });
+        }
 
         if (this.dom.startQuizButton) {
             this.dom.startQuizButton.addEventListener('click', () => {
@@ -52,13 +60,13 @@ class UIManager {
             przerwijEgzaminBtn.addEventListener('click', () => {
                 if (confirm("Czy na pewno chcesz przerwać egzamin i zobaczyć dotychczasowe wyniki?")) {
                     quizManager.przerwijEgzamin(); // Zatrzymuje timer i ustawia koniec
-                    this.showResults(
-                        quizManager.score, 
-                        quizManager.quizQuestions.length, 
+                    this.showResults({
+                        finalScore: quizManager.score,
+                        totalQuestions: quizManager.quizQuestions.length,
                         quizManager, 
-                        'exam', 
-                        'przerwany' // Nowy status
-                    );
+                        mode: 'exam',
+                        reason: 'przerwany'
+                    });
                 }
             });
         }
@@ -72,7 +80,9 @@ class UIManager {
 
         this.highlightAnswer(selectedKey, isCorrect, currentQuestion.correctKey);
         
-        setTimeout(() => {
+        this.cancelPendingTransition();
+        this.pendingTransitionId = setTimeout(() => {
+            this.pendingTransitionId = null;
             this.clearHighlights();
             this.goToNext(quizManager);
         }, 1500);
@@ -84,7 +94,8 @@ class UIManager {
 // ----------------------------------------------------------------------
 
     _hideAllViews() {
-         [this.dom.menu, this.dom.quizContainer, this.dom.resultsScreen].forEach(el => {
+         this.cancelPendingTransition();
+         [this.dom.categorySelection, this.dom.menu, this.dom.quizContainer, this.dom.resultsScreen, this.dom.errorMessage].forEach(el => {
              if (el) el.style.display = 'none';
          });
          // Ukrycie menu treningowego i placeholderów
@@ -97,6 +108,26 @@ class UIManager {
     showMenu() {
         this._hideAllViews();
         if (this.dom.menu) this.dom.menu.style.display = 'block';
+    }
+
+    showCategorySelection() {
+        this._hideAllViews();
+        if (this.dom.categorySelection) this.dom.categorySelection.style.display = 'block';
+    }
+
+    showLoadError(message) {
+        this._hideAllViews();
+        if (this.dom.errorMessage) {
+            this.dom.errorMessage.textContent = message;
+            this.dom.errorMessage.style.display = 'block';
+        }
+    }
+
+    cancelPendingTransition() {
+        if (this.pendingTransitionId !== null) {
+            clearTimeout(this.pendingTransitionId);
+            this.pendingTransitionId = null;
+        }
     }
 
     showQuiz() {
@@ -113,10 +144,12 @@ class UIManager {
         if (quizManager.isQuizFinished()) {
             quizManager.stopTimer(); 
             
-            // Określenie trybu
-            const mode = document.getElementById('trening-menu') ? 'trening' : 'exam';
-            
-            this.showResults(quizManager.score, quizManager.quizQuestions.length, quizManager, mode); 
+            this.showResults({
+                finalScore: quizManager.score,
+                totalQuestions: quizManager.quizQuestions.length,
+                quizManager,
+                mode: quizManager.mode
+            });
         } else {
             const nextQuestion = quizManager.getCurrentQuestion();
             this.renderQuestion(nextQuestion, quizManager.currentQuestionIndex, quizManager.quizQuestions.length);
@@ -151,11 +184,19 @@ class UIManager {
         }
     }
     
-    showResults(finalScore, totalQuestions, quizManager, mode = 'exam', reason = 'finished') {
+    showResults({
+        finalScore,
+        totalQuestions,
+        quizManager,
+        mode = 'exam',
+        reason = 'finished'
+    }) {
         this._hideAllViews();
-        if (this.dom.resultsScreen) this.dom.resultsScreen.style.display = 'block';
+        if (this.dom.resultsScreen) this.dom.resultsScreen.style.display = 'flex';
         
-        const percentage = Math.round((finalScore / totalQuestions) * 100);
+        const percentage = totalQuestions > 0
+            ? Math.round((finalScore / totalQuestions) * 100)
+            : 0;
         
         let headerText = "Koniec Egzaminu";
         if (reason === 'expired') {
@@ -168,7 +209,7 @@ class UIManager {
         
         // --- Generowanie treści wyników ---
         if (mode === 'exam') {
-            const isPassed = percentage >= 90;
+            const isPassed = percentage >= EXAM_CONFIG.passPercentage;
             const passFailText = isPassed ? "Egzamin Zdany! 🎉" : "Egzamin niezdany! ❌";
             const passFailClass = isPassed ? 'result-passed' : 'result-failed';
             
@@ -284,16 +325,19 @@ class UIManager {
     }
 
     clearHighlights() {
+        if (!this.dom.answersContainer) return;
         this.dom.answersContainer.querySelectorAll(`.${this.ANSWER_CLASSES.BUTTON}`).forEach(btn => {
             btn.classList.remove(this.ANSWER_CLASSES.CORRECT, this.ANSWER_CLASSES.INCORRECT);
         });
     }
 
     disableAnswerButtons() {
+        if (!this.dom.answersContainer) return;
         this.dom.answersContainer.querySelectorAll(`.${this.ANSWER_CLASSES.BUTTON}`).forEach(btn => btn.disabled = true);
     }
 
     enableAnswerButtons() {
+        if (!this.dom.answersContainer) return;
         this.dom.answersContainer.querySelectorAll(`.${this.ANSWER_CLASSES.BUTTON}`).forEach(btn => btn.disabled = false);
     }
 }
